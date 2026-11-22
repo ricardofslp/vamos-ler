@@ -182,9 +182,20 @@ body.on-home #lia{display:none}
 .radio{display:inline-flex;gap:6px;align-items:center;font-weight:500;margin-right:10px;cursor:pointer}
 .radio.block{display:flex;margin:8px 0}
 .radio input{width:20px;height:20px}
+
+/* --- correções 22/11/2026 --- */
+.screen>*{flex-shrink:0}
+#loading{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:var(--bg);transition:opacity .4s}
+#loading.hide{opacity:0;pointer-events:none}
+#loading .box{display:flex;flex-direction:column;align-items:center;gap:14px;font-size:clamp(20px,4vw,26px);font-weight:600;color:var(--ink);text-align:center;padding:20px}
+#loading .owl{font-size:90px;line-height:1;animation:bob 1.6s ease-in-out infinite}
+#loading .bar{width:min(70vw,320px);height:18px;border-radius:9px;background:#fff;box-shadow:var(--shadow);overflow:hidden}
+#loading .bar i{display:block;height:100%;width:3%;background:var(--green);border-radius:9px;transition:width .2s}
+@media (max-width:600px){#lia:not(.talk) #liaOwl{font-size:42px;opacity:.5;pointer-events:none}}
 </style>
 </head>
 <body>
+<div id="loading"><div class="box"><div class="owl">🦉</div><div id="loadMsg">A Lia está a chegar…</div><div class="bar"><i id="loadBar"></i></div></div></div>
 <!-- INÍCIO -->
 <section id="home" class="screen active">
   <div class="topbar">
@@ -445,7 +456,7 @@ PACKS.pt = {
       W(['for','mi','ga'],'🐜'),W(['gui','tar','ra'],'🎸'),W(['ca','ra','col'],'🐌'),W(['cha','péu'],'🎩'),W(['dra','gão'],'🐉'),
       W(['es','tre','la'],'⭐'),W(['ge','la','do'],'🍦')],
     spell: ['sol☀️','mar🌊','pé🦶','lua🌙','uva🍇','ovo🥚','gato🐱','pato🦆','rato🐭','sapo🐸','bola⚽','casa🏠','vaca🐄',
-      'foca🦭','mala🧳','dado🎲','mel🍯','pão🍞','rei🤴','bolo🎂','fogo🔥','mapa🗺️']
+      'foca🦭','mala🧳','dado🎲','mel🍯','pão🍞','bolo🎂','fogo🔥','mapa🗺️']
   },
   sentences: [S('O pato nada.','🦆'),S('O sapo salta.','🐸'),S('A vaca dá leite.','🐄'),S('A lua brilha.','🌙'),
     S('O rato come queijo.','🐭'),S('A fada voa.','🧚'),S('O macaco come banana.','🐒'),S('A chuva cai.','🌧️'),
@@ -623,6 +634,7 @@ const wordOf = w => w.u.join('');
    T('gato')                → palavra-alvo: dita mais devagar e à parte
    N('Muito bem!')          → frase a que se pode juntar o nome da criança no balão (e na voz do dispositivo) */
 const T = s => ({ t: s, target: true });
+const J = (pre, t) => ({ j: pre, t, target: true });
 const STRESS = { a:'á', e:'é', o:'ó' };
 // sílaba dita sozinha: acentuar a vogal para não soar átona ("me" → "mé")
 const sylSpeech = s => lang === 'pt' && STRESS[s.slice(-1)] ? s.slice(0, -1) + STRESS[s.slice(-1)] : s;
@@ -633,16 +645,38 @@ const N = (s, prob = .5) => childName && Math.random() < prob ? { t: s, show: s.
 let voiceMode = store.get('voiceMode', 'natural');
 const audioPacks = {};           // idioma → { chave: base64 mp3 } | null (falhou) | undefined (a carregar)
 const bufCache = {};
-const keyOf = p => typeof p === 'object' ? (p.target ? 'T|' : '') + p.t : p;
+const keyOf = p => typeof p === 'object' ? (p.j ? 'J|' + p.j + '|' + p.t : (p.target ? 'T|' : '') + p.t) : p;
 window.__missing = new Set();
+
+/* ---------- Carregar a voz gravada, com barra de progresso ----------
+   Enquanto carrega, mostra o ecrã "A Lia está a chegar…" em vez de falar com a voz do telemóvel. */
+async function fetchJSONProgress(url, onp) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(r.status);
+  const len = +r.headers.get('Content-Length') || 0, gz = /gzip|br|deflate/.test(r.headers.get('Content-Encoding') || '');
+  if (!r.body || !r.body.getReader || !len) return r.json();
+  const total = gz ? len / 0.76 : len, rd = r.body.getReader(), parts = [];
+  let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onp && onp(Math.min(.99, got / total)); }
+  return JSON.parse(await new Blob(parts).text());
+}
+let loadingTimer = null;
+function loadingShow(on, frac) {
+  const el = document.getElementById('loading'); if (!el) return;
+  el.classList.toggle('hide', !on);
+  if (frac != null) document.getElementById('loadBar').style.width = Math.max(3, frac * 100) + '%';
+  clearTimeout(loadingTimer);
+  if (on) loadingTimer = setTimeout(() => el.classList.add('hide'), 30000);   // nunca prender a criança mais de 30 s
+}
 async function loadAudio(l) {
-  if (audioPacks[l] !== undefined || audioPacks['_' + l]) return;
+  if (audioPacks[l] !== undefined || audioPacks['_' + l]) { if (audioPacks[l] !== undefined) loadingShow(false); return; }
   audioPacks['_' + l] = true;
-  try {
-    const r = await fetch('audio/' + l + '.json');
-    if (!r.ok) throw new Error(r.status);
-    audioPacks[l] = await r.json();
-  } catch (e) { audioPacks[l] = null; }
+  const showIt = voiceMode === 'natural';
+  if (showIt) { document.getElementById('loadMsg').textContent = l === 'en' ? 'Lia is on her way…' : 'A Lia está a chegar…'; loadingShow(true, 0); }
+  else loadingShow(false);
+  try { audioPacks[l] = await fetchJSONProgress('audio/' + l + '.json', f => showIt && loadingShow(true, f)); }
+  catch (e) { audioPacks[l] = null; }
+  loadingShow(false);
   refreshVoiceBanner();
   if ($('#parents').classList.contains('on')) renderVoiceSettings();
 }
@@ -737,6 +771,8 @@ function say(parts, onend) {
   try { if (curSrc) curSrc.stop(); } catch (e) {}
   if (hasDevice()) try { speechSynthesis.cancel(); } catch (e) {}
   const natural = useNatural();
+  const pack = audioPacks[lang];
+  parts = parts.flatMap(p => (p && p.j && !(natural && pack && pack[keyOf(p)])) ? [p.j, T(p.t)] : [p]);
   // na voz do dispositivo, juntar frases seguidas numa só fala soa mais natural
   if (!natural) {
     const merged = [];
@@ -752,7 +788,7 @@ function say(parts, onend) {
     for (const p of parts) {
       if (token !== speakToken) return;
       const isObj = typeof p === 'object', text = isObj ? p.t : p, shown = isObj && p.show ? p.show : text;
-      liaShow(isObj && p.target ? `<b>${esc(text)}</b>` : esc(shown));
+      liaShow(isObj && p.j ? `${esc(p.j)} <b>${esc(p.t)}</b>` : isObj && p.target ? `<b>${esc(text)}</b>` : esc(shown));
       const key = keyOf(p);
       try {
         if (natural && audioPacks[lang][key]) await playClip(key, token);
@@ -833,7 +869,13 @@ function levelBar(container, levels, current, onPick, back) {
     container.appendChild(b);
   });
 }
-const levelIntro = (lv, n, instr) => [N(pick(P.say.start), .6), P.say.levels[n - 1], lv.desc, instr];
+// a explicação completa só na primeira vez de cada nível; depois, só "Vamos jogar!"
+const levelIntro = (lv, n, instr) => {
+  const k = 'intro_' + lang + '_' + lv.desc;
+  if (store.get(k, false)) return [N(pick(P.say.start), .6)];
+  store.set(k, true);
+  return [N(pick(P.say.start), .6), P.say.levels[n - 1], lv.desc, instr];
+};
 const praiseText = () => N(pick(P.say.praise));
 const showText = p => typeof p === 'object' ? (p.show || p.t) : p;
 // escolhe respostas para a ronda sem repetir a mesma seguida
@@ -923,7 +965,7 @@ function openLetters() {
       const cls = VOWELS.includes(l) ? 'vowel' : 'cons', at = Math.max(0, word.indexOf(l));
       $('#lPanel').innerHTML = `<div class="bigL letterfont ${cls}">${D(l)}</div>
         <div class="ex"><div class="emo">${emo}</div><div class="word letterfont">${esc(D(word.slice(0, at)))}<span class="${cls}">${esc(D(word[at]))}</span>${esc(D(word.slice(at + 1)))}</div></div>`;
-      say([T(name), P.letterOf(l, name), T(word)]);
+      say([T(name), J(P.letterOf(l, name), word)]);
     };
     grid.appendChild(b);
   });
@@ -946,7 +988,7 @@ function startQuiz(cfg) {
 }
 function renderQuestion(andAsk = true) {
   const q = quiz.questions[quiz.i];
-  dots($('#quizDots'), ROUND, quiz.i);
+  dots($('#quizDots'), quiz.questions.length, quiz.i);
   const w = $('#quizWord');
   w.style.display = q.show ? '' : 'none'; w.className = 'readword letterfont' + (q.showClass ? ' ' + q.showClass : ''); w.innerHTML = q.show || '';
   $('#quizSpeak').textContent = q.help ? '💡' : '🔊';
@@ -978,6 +1020,8 @@ function answer(btn, opt) {
   idleStop(); idleCount = 0;
   if (opt === q.answer) {
     quiz.locked = true;
+    // o que falhou volta a aparecer no fim da ronda (uma vez)
+    if (q.missed && !q.repeat) quiz.questions.push(Object.assign({}, q, { missed: false, repeat: true, options: shuffle(q.options) }));
     quiz.streak = q.missed ? 0 : quiz.streak + 1;
     liaMood('happy'); btn.classList.add('right');
     $$('#quizOpts .opt').forEach(o => { if (o !== btn) o.classList.add('fade'); });
@@ -992,7 +1036,7 @@ function answer(btn, opt) {
 function nextQuestion() {
   if (!quiz) return;
   quiz.i++;
-  if (quiz.i >= ROUND) { const q = quiz; quiz = null; finish(q.mistakes, q.again, q.next); return; }
+  if (quiz.i >= quiz.questions.length) { const q = quiz; quiz = null; finish(q.mistakes, q.again, q.next); return; }
   renderQuestion(false);
   say(pick(P.say.next), () => askQuestion());
 }
@@ -1018,7 +1062,7 @@ function openLetterQuiz(level = lqLevel) {
     intro: levelIntro(levels[level - 1], level, levels[level - 1].instr),
     again: () => openLetterQuiz(level), next: level < levels.length ? () => openLetterQuiz(level + 1) : null,
     make: () => {
-      const q = (a, options, extra = {}) => Object.assign({ answer: a, options, kind: 'letter', prompt: [P.say.findLetter, T(nameOf(a))], echo: T(nameOf(a)) }, extra);
+      const q = (a, options, extra = {}) => Object.assign({ answer: a, options, kind: 'letter', prompt: [J(P.say.findLetter, nameOf(a))], echo: T(nameOf(a)) }, extra);
       if (level === 4) return roundAnswers(CONFUSABLE).map(g => q(pick(g), shuffle(g), { lower: true }));
       if (level === 5) return roundAnswers(all).map(a => q(a, shuffle([a, ...distinct(a, all, 3)]), {
         lower: true, show: `<span class="${VOWELS.includes(a) ? 'vowel' : 'cons'}">${a.toUpperCase()}</span>`, showClass: 'bigletter',
@@ -1093,7 +1137,7 @@ function openSylQuiz(level = sqLevel) {
   sqLevel = level; store.set('sqLevel', level);
   const syl = P.mode === 'syllables';
   const say1 = a => syl ? T(sylSpeech(a)) : T(a);
-  const q = (a, options) => ({ answer: a, options, kind: syl ? 'syl' : 'word', prompt: [P.say.findSyl, say1(a)], echo: say1(a) });
+  const q = (a, options) => ({ answer: a, options, kind: syl ? 'syl' : 'word', prompt: [J(P.say.findSyl, say1(a).t)], echo: say1(a) });
   startQuiz({
     title: P.ui.sylQuizTitle, levels, level, onLevel: openSylQuiz,
     back: { label: P.ui.back, fn: () => { quiz = null; openSyl(); } },
@@ -1181,7 +1225,7 @@ function renderWord(first) {
     b.onclick = () => tapTile(b, s);
     box.appendChild(b);
   });
-  const hint = () => [P.say.startsHint, unitSpeech(units[0])];
+  const hint = () => [J(P.say.startsHint, unitSpeech(units[0]).t)];
   const again = () => wr && (wr.cfg.silent ? hint() : [pick(P.say.hearAgain), T(word), wr.letters ? P.say.whichNextLetter : P.say.whichNextSyl]);
   idleCount = 0;
   const intro = first ? levelIntro(wr.cfg, wr.level, null) : [pick(P.say.nextWord)];
@@ -1193,7 +1237,7 @@ $('#wPic').onclick = () => {
   const w = wr.list[wr.i];
   idleStop();
   // em "só imagem" a imagem dá só uma pista: a primeira parte da palavra
-  say(wr.cfg.silent ? [P.say.startsHint, unitSpeech(w.u[0])] : T(wordOf(w)));
+  say(wr.cfg.silent ? [J(P.say.startsHint, unitSpeech(w.u[0]).t)] : T(wordOf(w)));
 };
 function tapTile(btn, s) {
   if (!wr || wr.locked) return;
@@ -1244,7 +1288,7 @@ function openRead(level = rLevel) {
       // ajuda: pt → sílabas devagar; en → primeira letra; frases → a frase devagar
       const help = sentences ? [T(a.s)]
         : P.mode === 'syllables' ? a.u.map(u => T(sylSpeech(u)))
-        : [P.say.startsHint, T(nameOf(a.u[0]))];
+        : [J(P.say.startsHint, nameOf(a.u[0]))];
       const show = sentences ? esc(a.s) : cfg.split ? a.u.map(s => `<span>${colorChars(s)}</span>`).join('<span class="sep">·</span>') : colorChars(textOf(a));
       return {
         answer: a, options: shuffle([a, ...shuffle(others).slice(0, 2)]), kind: 'pic',
@@ -1278,7 +1322,7 @@ $('#rNext').onclick = () => { sfxTap(); nextFn && nextFn(); };
 function speakables(l) {
   const saved = lang; lang = l; P = PACKS[l];
   const out = new Map();
-  const add = p => { if (!p) return; if (Array.isArray(p)) return p.forEach(add); if (typeof p === 'object' && !p.t) return; const k = keyOf(p); out.set(k, { key: k, text: typeof p === 'object' ? p.t : p, target: !!(typeof p === 'object' && p.target) }); };
+  const add = p => { if (!p) return; if (Array.isArray(p)) return p.forEach(add); if (typeof p === 'object' && !p.t) return; const k = keyOf(p); out.set(k, p.j ? { key: k, text: p.j + ' ' + p.t, target: true, pre: p.j, word: p.t } : { key: k, text: typeof p === 'object' ? p.t : p, target: !!(typeof p === 'object' && p.target) }); };
   const walk = o => { if (typeof o === 'string') add(o); else if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') Object.values(o).forEach(walk); };
   walk(P.say);
   Object.values(P.levels).forEach(ls => Array.isArray(ls) ? ls.forEach(lv => { add(lv.desc); add(lv.instr); }) : add(ls));
@@ -1297,6 +1341,17 @@ function speakables(l) {
     Object.keys(P.families).forEach(f => add(T(f)));
     P.famWords.forEach(w => add(T(w))); P.digraphWords.forEach(w => add(T(w)));
     Object.values(P.chunks).forEach(c => add(T(c)));
+  }
+  // frases inteiras (prefixo + palavra num só áudio)
+  P.letters.forEach(([l, name, word]) => { add(J(P.letterOf(l, name), word)); add(J(P.say.findLetter, name)); });
+  if (P.mode === 'syllables') {
+    const fams = [...P.easy, ...P.hardFam].flatMap(f => VOWELS.map(v => f + v)).filter(x => !['lhi','lhu','nhi','nhu'].includes(x));
+    [...fams, ...P.hardSyl].forEach(x => add(J(P.say.findSyl, sylSpeech(x))));
+    ['w1','w2','w3'].forEach(k => P.words[k].forEach(w => add(J(P.say.startsHint, sylSpeech(w.u[0])))));
+    (P.words.spell || []).forEach(w => add(J(P.say.startsHint, nameOf(w.u[0]))));
+  } else {
+    [...P.famWords, ...P.digraphWords].forEach(w => add(J(P.say.findSyl, w)));
+    ['w1','w2','w3'].forEach(k => P.words[k].forEach(w => add(J(P.say.startsHint, nameOf(w.u[0])))));
   }
   lang = saved; P = PACKS[saved];
   return [...out.values()];
