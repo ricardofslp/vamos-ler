@@ -192,6 +192,14 @@ body.on-home #lia{display:none}
 #loading .bar{width:min(70vw,320px);height:18px;border-radius:9px;background:#fff;box-shadow:var(--shadow);overflow:hidden}
 #loading .bar i{display:block;height:100%;width:3%;background:var(--green);border-radius:9px;transition:width .2s}
 @media (max-width:600px){#lia:not(.talk) #liaOwl{font-size:42px;opacity:.5;pointer-events:none}}
+
+.album{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:12px;width:100%;max-width:760px}
+.stk{aspect-ratio:1;border-radius:22px;background:#fff;box-shadow:var(--shadow);display:grid;place-items:center;font-size:clamp(40px,9vw,54px);border:none;font-family:system-ui,'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif}
+.stk.no{background:#ECE8F6;color:#C3BCD8;font-size:32px;font-family:'Andika',sans-serif;font-weight:700;box-shadow:inset 0 3px 0 rgba(0,0,0,.05)}
+.stk.new{animation:pop .6s 3;outline:5px solid var(--yellow)}
+.newstk{display:flex;align-items:center;gap:12px;background:#FFF6D9;border-radius:22px;padding:8px 18px;font-size:20px;font-weight:600}
+.newstk .big{font-size:56px;animation:pop .6s 2;font-family:system-ui,'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif}
+#rNext.suggest{animation:pulse 1.1s ease-in-out infinite}
 </style>
 </head>
 <body>
@@ -218,6 +226,7 @@ body.on-home #lia{display:none}
   <div id="noVoice" class="novoice" data-uih="noVoice" style="display:none"></div>
   <div class="homebar">
     <button class="pill press" id="btnCase">Aa · <span id="caseLabel"></span></button>
+    <button class="pill press" id="btnAlbum">📒 <span data-ui="albumBtn"></span></button>
   </div>
   <div class="homebar">
     <a class="pill press" href="https://ricardofslp.github.io/conta-comigo/" target="_blank" rel="noopener">🔢 Vamos Contar!</a>
@@ -282,11 +291,22 @@ body.on-home #lia{display:none}
 </section>
 
 <!-- RECOMPENSA -->
+<section id="album" class="screen">
+  <div class="topbar">
+    <button class="iconbtn" data-home aria-label="Início">🏠</button>
+    <h2 data-ui="albumTitle"></h2>
+    <div class="starbox" id="albumCount"></div>
+  </div>
+  <p class="hint" data-ui="albumHint"></p>
+  <div class="album" id="albumGrid"></div>
+</section>
+
 <section id="reward" class="screen">
   <div class="rewardbox">
     <div style="font-size:80px;line-height:1">🦉</div>
     <h1 id="rTitle"></h1>
     <div class="bigstars" id="rStars"><span>⭐</span><span>⭐</span><span>⭐</span></div>
+    <div class="newstk" id="rSticker"></div>
     <div class="row">
       <button class="iconbtn bigbtn" id="rAgain" aria-label="↺">🔁</button>
       <button class="iconbtn bigbtn" id="rNext" data-ui="nextBtn"></button>
@@ -344,6 +364,7 @@ const PACKS = {};
 PACKS.pt = {
   code: 'pt-PT', mode: 'syllables',
   ui: {
+    albumBtn: 'Caderneta', albumTitle: 'A minha caderneta', albumHint: 'Cada jogo que acabas dá-te um autocolante novo!',
     title: 'Vamos Ler!', homeHint: 'Toca na coruja Lia para ela falar contigo',
     cLetters: 'As letras', cLquiz: 'Que letra é?', cSyl: 'Sílabas', cWords: 'Constrói a palavra', cRead: 'Lê a palavra',
     sylBig: 'ba', caseUpper: 'MAIÚSCULAS', caseLower: 'minúsculas',
@@ -380,7 +401,10 @@ PACKS.pt = {
     tapLetter: 'Toca numa letra para a ouvires.',
     sylExplore: 'Escolhe uma letra. Depois toca nas sílabas para as ouvires.',
     start: ['Vamos jogar!', 'Boa escolha!', 'Que divertido!', 'Vamos a isso!'],
-    levels: ['Nível 1.', 'Nível 2.', 'Nível 3.', 'Nível 4.', 'Nível 5.', 'Nível 6.'],
+    levels: ['Nível 1.', 'Nível 2.', 'Nível 3.', 'Nível 4.', 'Nível 5.', 'Nível 6.', 'Nível 7.'],
+    whichSound: 'Que letra faz este som?',
+    suggestNext: 'Estás a ir muito bem! Vamos para o nível seguinte? Toca no botão verde.',
+    sticker: 'Ganhaste um autocolante para a tua caderneta!', album: 'Esta é a tua caderneta de autocolantes.', albumEmpty: 'Ainda não tens autocolantes. Joga para ganhares!',
     praise: ['Muito bem!', 'Boa!', 'Fantástico!', 'Isso mesmo!', 'Excelente!', 'Uau!', 'Que espetáculo!', 'Estás a ir tão bem!', 'Acertaste!'],
     streak: ['Três seguidas! Estás imparável!', 'Mais uma! Que rapidez!', 'Estás a arrasar!'],
     idle: ['Então? Estou à espera.', 'Vá, tu consegues!', 'Precisas de ajuda? Ouve outra vez.'],
@@ -403,7 +427,8 @@ PACKS.pt = {
       { label: 'Todas', desc: 'Todas as letras.', instr: 'Eu digo uma letra e tu encontras. Preparado?' },
       { label: 'Parecidas', desc: 'Letras parecidas. Atenção!', instr: 'Eu digo uma letra e tu encontras. Preparado?' },
       { label: 'Grande e pequena', desc: 'Letras grandes e pequenas.', instr: 'Olha para a letra grande e encontra a pequena.' },
-      { label: 'Começa por…', desc: 'A primeira letra.', instr: 'Olha para a imagem e encontra a primeira letra da palavra.' }
+      { label: 'Começa por…', desc: 'A primeira letra.', instr: 'Olha para a imagem e encontra a primeira letra da palavra.' },
+      { label: 'Que som é?', desc: 'O som das letras.', instr: 'Ouve bem o som e encontra a letra que o faz.' }
     ],
     syl: [
       { label: 'Uma letra', desc: 'Sílabas com a mesma letra.', instr: 'Eu digo uma sílaba e tu encontras. Ouve bem!' },
@@ -436,6 +461,8 @@ PACKS.pt = {
     ['y','ípsilon','yoga','🧘'],['z','zê','zebra','🦓']
   ],
   letterOf: (l, name) => name + ', de',            // "bê, de" + "bola"
+  // "Que som é?": letra, som prolongado, palavra de exemplo (m, n e l soam quase iguais sozinhos, por isso só o m entra)
+  sounds: [['s','sss','sapo'],['f','fff','foca'],['v','vvv','vaca'],['z','zzz','zebra'],['j','jjj','joaninha'],['ch','chhh','chave'],['m','mmm','maçã']],
   extraNames: { ch: 'cê agá', lh: 'éle agá', nh: 'éne agá', 'á': 'á', 'é': 'é', 'ó': 'ó', 'ã': 'ã', 'ç': 'cê cedilha', 'ê': 'ê' },
   easy: ['m','p','t','l','d','b','v','f','n','s'],
   hardFam: ['c','g','j','r','z','x','ch','lh','nh'],
@@ -468,6 +495,7 @@ PACKS.pt = {
 PACKS.en = {
   code: 'en-GB', mode: 'phonics',
   ui: {
+    albumBtn: 'Stickers', albumTitle: 'My sticker album', albumHint: 'Every game you finish gives you a new sticker!',
     title: "Let's Read!", homeHint: 'Tap Lia the owl to hear her talk',
     cLetters: 'Letters', cLquiz: 'Which letter?', cSyl: 'Word families', cWords: 'Build the word', cRead: 'Read the word',
     sylBig: 'at', caseUpper: 'CAPITALS', caseLower: 'lowercase',
@@ -497,6 +525,8 @@ PACKS.en = {
   },
   say: {
     hello: "Hello! I'm Lia the owl.",
+    suggestNext: "You're doing so well! Shall we try the next level? Tap the green button.",
+    sticker: 'You won a sticker for your album!', album: 'This is your sticker album.', albumEmpty: "You don't have any stickers yet. Play to win some!",
     helloSub: ['Shall we learn to read together?', "Let's play with letters today!", 'I love reading with you!'],
     choose: 'Pick a game!',
     liaTap: ["I'm here with you!", "Woohoo! Let's keep going!", 'You can do it!'],
@@ -597,7 +627,42 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('vamosler_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('vamosler_' + k, JSON.stringify(v)); } catch (e) {} }
 };
-const state = { stars: store.get('stars', 0), upper: store.get('upper', true) };
+const STICKERS = ['🦄','🐉','🦖','🦕','🐙','🦋','🐞','🐢','🦊','🐼','🐨','🦁','🐯','🐸','🐵','🐧','🦉','🐳','🐬','🦩',
+  '🌈','⭐','🌙','☀️','🚀','🛸','🎈','🎁','🍦','🍩','🍭','🧁','🍉','🍓','🌻','🌷','🍄','⚽','🎨','🏰'];
+/* ---------- Estrelas e caderneta comuns aos três jogos ----------
+   No GitHub Pages os três jogos estão no mesmo domínio e partilham estes valores (prefixo lia_). */
+const shared = {
+  get(k, d) { try { const v = localStorage.getItem('lia_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('lia_' + k, JSON.stringify(v)); } catch (e) {} }
+};
+(function migrateShared() {
+  // primeira vez: juntar as estrelas que cada jogo já tinha e os autocolantes do Vamos Brincar!
+  if (shared.get('stars', null) === null) {
+    let t = 0;
+    for (const g of ['vamosler', 'vamoscontar', 'vamosbrincar']) { try { t += +JSON.parse(localStorage.getItem(g + '_stars') || '0') || 0; } catch (e) {} }
+    shared.set('stars', t);
+  }
+  if (shared.get('stickers', null) === null) {
+    let s = []; try { s = JSON.parse(localStorage.getItem('vamosbrincar_stickers') || '[]') || []; } catch (e) {}
+    shared.set('stickers', s);
+  }
+})();
+function addStars(n) { const t = shared.get('stars', 0) + n; shared.set('stars', t); return t; }
+function giveSticker() {
+  const own = shared.get('stickers', []), free = STICKERS.filter(s => !own.includes(s));
+  if (!free.length) return null;
+  const s = free[Math.floor(Math.random() * free.length)]; own.push(s); shared.set('stickers', own); return s;
+}
+// rondas seguidas com 3 estrelas no mesmo nível (para a Lia sugerir o nível seguinte)
+function levelStreak(earned) {
+  const scr = document.querySelector('.screen.active'), chip = scr && scr.querySelector('.lvl.on');
+  if (!chip) return 0;
+  const title = (scr.querySelector('h2') || {}).textContent || '';
+  const k = 'streak_' + scr.id + '_' + title + '_' + chip.textContent;
+  const n = earned === 3 ? store.get(k, 0) + 1 : 0;
+  store.set(k, n); return n;
+}
+const state = { stars: shared.get('stars', 0), upper: store.get('upper', true) };
 const D = s => state.upper ? s.toUpperCase() : s.toLowerCase();
 let ROUND = store.get('round', 5);
 
@@ -1072,6 +1137,11 @@ function openLetterQuiz(level = lqLevel) {
         return q(a, shuffle([a, ...distinct(a, all.filter(l => !'hkqwxy'.includes(l)), 3)]), {
           show: x.e, showClass: 'bigemoji', prompt: [P.say.startsWith, T(x.w)], echo: [T(x.w), T(nameOf(a))] });
       });
+      if (level === 7 && P.sounds) return roundAnswers(P.sounds.map(x => x[0])).map(a => {
+        const [, snd, word] = P.sounds.find(x => x[0] === a);
+        return q(a, shuffle([a, ...distinct(a, P.sounds.map(x => x[0]), 2)]), {
+          prompt: [P.say.whichSound, T(snd)], echo: [T(snd), J(P.letterOf(a, nameOf(a)), word)] });
+      });
       const pool = level === 1 ? VOWELS : level === 2 ? P.easy : all;
       const n = level === 3 ? 4 : 3;
       return roundAnswers(pool).map(a => q(a, shuffle([a, ...distinct(a, pool, n - 1)])));
@@ -1304,17 +1374,29 @@ function openRead(level = rLevel) {
 let againFn = null, nextFn = null;
 function finish(mistakes, again, next) {
   const earned = mistakes === 0 ? 3 : mistakes <= Math.ceil(ROUND * 0.6) ? 2 : 1;
-  state.stars += earned; store.set('stars', state.stars);
+  state.stars = addStars(earned);
+  const streak = levelStreak(earned), stk = giveSticker();
   againFn = again; nextFn = earned === 3 ? next : null;
   show('reward');
   $('#rNext').style.display = nextFn ? '' : 'none';
+  $('#rNext').classList.toggle('suggest', !!nextFn && streak >= 2);
+  $('#rSticker').style.display = stk ? '' : 'none';
+  $('#rSticker').innerHTML = stk ? `<span class="big">${stk}</span><span>📒</span>` : '';
   const title = P.ui.rTitles[earned - 1];
   $('#rTitle').textContent = title;
   $$('#rStars span').forEach((s, k) => { s.className = ''; setTimeout(() => { s.classList.add('in'); if (k >= earned) s.classList.add('off'); else tones([660 + k * 180], .12); }, 400 + k * 450); });
   confetti(); liaMood('happy');
   setTimeout(() => updateStars(true), 1800);
-  say([N(title, 1), P.say.won[earned - 1], nextFn ? P.say.nextLevel : P.say.playAgain]);
+  say([N(title, 1), P.say.won[earned - 1], stk ? P.say.sticker : null, nextFn ? (streak >= 2 ? P.say.suggestNext : P.say.nextLevel) : P.say.playAgain]);
 }
+
+function renderAlbum(fresh) {
+  const own = shared.get('stickers', []);
+  $('#albumGrid').innerHTML = STICKERS.map(s => own.includes(s) ? `<button class="stk${s === fresh ? ' new' : ''}">${s}</button>` : `<div class="stk no">?</div>`).join('');
+  $('#albumCount').textContent = `${own.length} / ${STICKERS.length}`;
+  $$('#albumGrid button.stk').forEach(b => b.onclick = () => { sfxTap(); b.classList.remove('new'); void b.offsetWidth; b.classList.add('new'); });
+}
+$('#btnAlbum').onclick = () => { sfxTap(); renderAlbum(); show('album'); say(shared.get('stickers', []).length ? P.say.album : P.say.albumEmpty); };
 $('#rAgain').onclick = () => { sfxTap(); againFn && againFn(); };
 $('#rNext').onclick = () => { sfxTap(); nextFn && nextFn(); };
 
@@ -1342,6 +1424,7 @@ function speakables(l) {
     P.famWords.forEach(w => add(T(w))); P.digraphWords.forEach(w => add(T(w)));
     Object.values(P.chunks).forEach(c => add(T(c)));
   }
+  if (P.sounds) P.sounds.forEach(([a, snd, word]) => { add(T(snd)); add(J(P.letterOf(a, nameOf(a)), word)); });
   // frases inteiras (prefixo + palavra num só áudio)
   P.letters.forEach(([l, name, word]) => { add(J(P.letterOf(l, name), word)); add(J(P.say.findLetter, name)); });
   if (P.mode === 'syllables') {
