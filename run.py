@@ -1,0 +1,25 @@
+import sys, json, random, time
+from lib import *
+N=int(sys.argv[1])
+K=[k for k in json.load(open(os.path.join(HERE,'keys_ler.json'))) if k not in cache]
+def kind(k):
+    if k.startswith('J|'): return 'J'
+    s=spoken(k)
+    if ' ' in s.strip() or not k.startswith('T|'): return 'S'
+    return 'D' if len(plain(s))<=4 and sum(c in 'aeiou' for c in plain(s))<=2 and not re.search('[aeiou][^aeiou]+[aeiou]',plain(s)) else 'W'
+G={}
+for k in K: G.setdefault(kind(k),[]).append(k)
+for g in G.values(): random.shuffle(g)
+print('faltam',len(K),{g:len(v) for g,v in G.items()},flush=True)
+plan=[]
+for g,bs in [('J',12),('S',8),('W',12),('D',8)]:
+    v=G.get(g,[]); plan+=[(g,v[i:i+bs]) for i in range(0,len(v),bs)]
+done=0
+for r,(g,bt) in enumerate(plan[:N]):
+    if r: time.sleep(25)
+    try:
+        n=dup(bt) if g=='D' else forced(bt); done+=n; print(f'lote {r+1} {g}: {n}/{len(bt)}',flush=True)
+    except Exception as e:
+        print('ERRO',str(e)[:120],flush=True)
+        if '429' in str(e) and 'PerDay' in str(e): break
+print('total gravadas hoje',done,'| no cache',sum(k in cache for k in json.load(open(os.path.join(HERE,'keys_ler.json')))),flush=True)
