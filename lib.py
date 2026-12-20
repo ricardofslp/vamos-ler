@@ -1,5 +1,5 @@
 # Gravação com a voz Kore (Gemini TTS) + verificação com Whisper (sherpa-onnx)
-import json, base64, urllib.request, io, os, re, time, subprocess as sp, unicodedata
+import json, base64, urllib.request, urllib.error, io, os, re, time, subprocess as sp, unicodedata
 import numpy as np, soundfile as sf, pyloudnorm as pyln
 import scipy.signal as ss
 
@@ -21,7 +21,9 @@ def tts(text, extra=''):
             "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": VOICE}}}}}
     r = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
                                data=json.dumps(body).encode(), headers={"x-goog-api-key": KEY, "Content-Type": "application/json"})
-    d = json.load(urllib.request.urlopen(r, timeout=180))
+    try: d = json.load(urllib.request.urlopen(r, timeout=180))
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f'HTTP {e.code}: ' + e.read().decode()[:1500])
     try: p = d['candidates'][0]['content']['parts'][0]['inlineData']
     except Exception: raise RuntimeError('sem audio: ' + json.dumps(d)[:300])
     b = base64.b64decode(p['data'])

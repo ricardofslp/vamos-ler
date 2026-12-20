@@ -21,5 +21,5 @@ for r,(g,bt) in enumerate(plan[:N]):
         n=dup(bt) if g=='D' else forced(bt); done+=n; print(f'lote {r+1} {g}: {n}/{len(bt)}',flush=True)
     except Exception as e:
         print('ERRO',str(e)[:120],flush=True)
-        if '429' in str(e) and 'PerDay' in str(e): break
+        if '429' in str(e) and 'PerDay' in str(e): print('LIMITE DIARIO',flush=True); break
 print('total gravadas hoje',done,'| no cache',sum(k in cache for k in json.load(open(os.path.join(HERE,'keys_ler.json')))),flush=True)
