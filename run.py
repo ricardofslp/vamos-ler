@@ -21,5 +21,9 @@ for r,(g,bt) in enumerate(plan[:N]):
         n=dup(bt) if g=='D' else forced(bt); done+=n; print(f'lote {r+1} {g}: {n}/{len(bt)}',flush=True)
     except Exception as e:
         print('ERRO',str(e)[:120],flush=True)
-        if '429' in str(e) and 'PerDay' in str(e): print('LIMITE DIARIO',flush=True); break
+        if '429' in str(e):
+            fails429=globals().get('fails429',0)+1; globals()['fails429']=fails429
+            if fails429>=3: print('LIMITE (3x 429 seguidos)',flush=True); break
+            time.sleep(70); continue
+    globals()['fails429']=0
 print('total gravadas hoje',done,'| no cache',sum(k in cache for k in json.load(open(os.path.join(HERE,'keys_ler.json')))),flush=True)
