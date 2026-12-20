@@ -12,7 +12,7 @@ for k in K: G.setdefault(kind(k),[]).append(k)
 for g in G.values(): random.shuffle(g)
 print('faltam',len(K),{g:len(v) for g,v in G.items()},flush=True)
 plan=[]
-for g,bs in [('J',12),('S',8),('W',12),('D',8)]:
+for g,bs in [('J',16),('S',8),('W',12),('D',8)]:
     v=G.get(g,[]); plan+=[(g,v[i:i+bs]) for i in range(0,len(v),bs)]
 done=0
 for r,(g,bt) in enumerate(plan[:N]):
