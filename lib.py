@@ -114,7 +114,8 @@ def forced(keys, extra=EX_LINES, log=print):
     segs = forced_split(x, len(keys)); n = 0
     for k, (a, b) in zip(keys, segs):
         w = asr(to16(x[a:b])); s = spoken(k)
-        good = ncer(s, w) <= 0.35 and digits(w) == digits(s) and not brazil(s, w)
+        wl = ' '.join(toks(w, LN))
+        good = min(ncer(s, w), ncer(s, wl)) <= 0.35 and digits(w) == digits(s) and not brazil(s, w)
         log(f'{"OK " if good else "-- "}{k} | {w}')
         if good: cache[k] = mp3(master(x[a:b])); n += 1
     save(); return n
@@ -128,7 +129,7 @@ def ph(t):
     if len(t) > 2: t = t.replace('gu', 'g')
     t = t.replace('sh', 'x').replace('ow', 'o'); t = t.replace('h', ''); t = t.replace('ou', 'o')
     return t
-LN = {'b': 'be', 'c': 'ce', 'd': 'de', 'f': 'efe', 'g': 'ge', 'j': 'jota', 'k': 'capa', 'l': 'ele', 'm': 'eme', 'n': 'ene', 'p': 'pe', 'q': 'que', 'r': 'erre', 's': 'esse', 't': 'te', 'v': 've', 'w': 'dablio', 'x': 'xis', 'z': 'ze'}
+LN = {'b': 'be', 'c': 'ce', 'd': 'de', 'f': 'efe', 'g': 'ge', 'j': 'jota', 'k': 'capa', 'l': 'ele', 'm': 'eme', 'n': 'ene', 'p': 'pe', 'q': 'que', 'r': 'erre', 's': 'esse', 't': 'te', 'v': 've', 'w': 'dablio', 'x': 'xis', 'z': 'ze', 'y': 'ipsilon', 'h': 'aga'}
 LE = {'b': 'bi', 'c': 'si', 'd': 'di', 'e': 'i', 'g': 'ji', 'p': 'pi', 't': 'ti', 'v': 'vi', 'z': 'zi'}
 def toks(q, m): return [m.get(w, w) for w in re.split(r'[^\wçãõáéíóúâêôà]+', q.lower()) if w]
 def okdup(s, q):
