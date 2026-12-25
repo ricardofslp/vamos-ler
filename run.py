@@ -12,8 +12,13 @@ for k in K: G.setdefault(kind(k),[]).append(k)
 for g in G.values(): random.shuffle(g)
 print('faltam',len(K),{g:len(v) for g,v in G.items()},flush=True)
 plan=[]
-for g,bs in [('J',16),('S',8),('W',8),('D',8)]:
-    v=G.get(g,[]); plan+=[(g,v[i:i+bs]) for i in range(0,len(v),bs)]
+FILL=['T|pão','T|céu','T|flor','T|mel','T|rio','T|mão','T|pé','T|nó']
+for g,bs in [('J',16),('S',8),('W',8),('D',6)]:
+    v=G.get(g,[])
+    for i in range(0,len(v),bs):
+        bt=v[i:i+bs]
+        if g=='D': bt=bt[:3]+[random.choice(FILL)]+bt[3:]+[random.choice(FILL)]
+        plan.append((g,bt))
 done=0
 for r,(g,bt) in enumerate(plan[:N]):
     if r: time.sleep(25)
