@@ -1,7 +1,8 @@
 import sys, json, random, time
 from lib import *
 N=int(sys.argv[1])
-K=[k for k in json.load(open(os.path.join(HERE,'keys_ler.json'))) if k not in cache]
+PEND=set(json.load(open(os.path.join(HERE,'pending_review.json')))) if os.path.exists(os.path.join(HERE,'pending_review.json')) else set()
+K=[k for k in json.load(open(os.path.join(HERE,'keys_ler.json'))) if k not in cache and k not in PEND]
 def kind(k):
     if k.startswith('J|'): return 'J'
     s=spoken(k)
