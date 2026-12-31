@@ -408,7 +408,7 @@ PACKS.pt = {
     praise: ['Muito bem!', 'Boa!', 'Fantástico!', 'Isso mesmo!', 'Excelente!', 'Uau!', 'Que espetáculo!', 'Estás a ir tão bem!', 'Acertaste!'],
     streak: ['Três seguidas! Estás imparável!', 'Mais uma! Que rapidez!', 'Estás a arrasar!'],
     idle: ['Então? Estou à espera.', 'Vá, tu consegues!', 'Precisas de ajuda? Ouve outra vez.'],
-    retry: ['Hmm… não é essa. Tenta outra vez.', 'Quase! Tenta outra vez.', 'Ups! Experimenta outra.', 'Essa não. Olha bem e tenta outra vez.'],
+    retry: ['Hmm… não é essa. Experimenta outra vez.', 'Quase! Tenta outra vez.', 'Ups! Experimenta outra.', 'Essa não. Olha bem e tenta outra vez.'],
     next: ['Próxima!', 'Agora esta.', 'Mais uma!', 'E agora?'],
     won: ['Ganhaste uma estrela!', 'Ganhaste duas estrelas!', 'Ganhaste três estrelas!'],
     nextLevel: 'Já podes passar ao nível seguinte!', playAgain: 'Queres jogar outra vez?',
@@ -426,7 +426,7 @@ PACKS.pt = {
       { label: 'Consoantes', desc: 'Algumas consoantes.', instr: 'Eu digo uma letra e tu encontras. Preparado?' },
       { label: 'Todas', desc: 'Todas as letras.', instr: 'Eu digo uma letra e tu encontras. Preparado?' },
       { label: 'Parecidas', desc: 'Letras parecidas. Atenção!', instr: 'Eu digo uma letra e tu encontras. Preparado?' },
-      { label: 'Grande e pequena', desc: 'Letras grandes e pequenas.', instr: 'Olha para a letra grande e encontra a pequena.' },
+      { label: 'Grande e pequena', desc: 'Letras grandes e pequenas.', instr: 'Repara na letra grande e encontra a pequena.' },
       { label: 'Começa por…', desc: 'A primeira letra.', instr: 'Olha para a imagem e encontra a primeira letra da palavra.' },
       { label: 'Que som é?', desc: 'O som das letras.', instr: 'Ouve bem o som e encontra a letra que o faz.' }
     ],
@@ -462,7 +462,7 @@ PACKS.pt = {
   ],
   letterOf: (l, name) => name + ', de',            // "bê, de" + "bola"
   // "Que som é?": letra, som prolongado, palavra de exemplo (m, n e l soam quase iguais sozinhos, por isso só o m entra)
-  sounds: [['s','sss','sapo'],['f','fff','foca'],['v','vvv','vaca'],['z','zzz','zebra'],['j','jjj','joaninha'],['ch','chhh','chave'],['m','mmm','maçã']],
+  sounds: [['s','Sss… como em sapo.','sapo'],['f','Fff… como em foca.','foca'],['v','Vvv… como em vaca.','vaca'],['z','Zzz… como em zebra.','zebra'],['j','Jjj… como em joaninha.','joaninha'],['ch','Chhh… como em chave.','chave'],['m','Mmm… como em maçã.','maçã']],
   extraNames: { ch: 'cê agá', lh: 'éle agá', nh: 'éne agá', 'á': 'á', 'é': 'é', 'ó': 'ó', 'ã': 'ã', 'ç': 'cê cedilha', 'ê': 'ê' },
   easy: ['m','p','t','l','d','b','v','f','n','s'],
   hardFam: ['c','g','j','r','z','x','ch','lh','nh'],
@@ -1140,7 +1140,7 @@ function openLetterQuiz(level = lqLevel) {
       if (level === 7 && P.sounds) return roundAnswers(P.sounds.map(x => x[0])).map(a => {
         const [, snd, word] = P.sounds.find(x => x[0] === a);
         return q(a, shuffle([a, ...distinct(a, P.sounds.map(x => x[0]), 2)]), {
-          prompt: [P.say.whichSound, T(snd)], echo: [T(snd), J(P.letterOf(a, nameOf(a)), word)] });
+          prompt: [P.say.whichSound, snd], echo: [J(P.letterOf(a, nameOf(a)), word)] });
       });
       const pool = level === 1 ? VOWELS : level === 2 ? P.easy : all;
       const n = level === 3 ? 4 : 3;
@@ -1424,7 +1424,7 @@ function speakables(l) {
     P.famWords.forEach(w => add(T(w))); P.digraphWords.forEach(w => add(T(w)));
     Object.values(P.chunks).forEach(c => add(T(c)));
   }
-  if (P.sounds) P.sounds.forEach(([a, snd, word]) => { add(T(snd)); add(J(P.letterOf(a, nameOf(a)), word)); });
+  if (P.sounds) P.sounds.forEach(([a, snd, word]) => { add(snd); add(J(P.letterOf(a, nameOf(a)), word)); });
   // frases inteiras (prefixo + palavra num só áudio)
   P.letters.forEach(([l, name, word]) => { add(J(P.letterOf(l, name), word)); add(J(P.say.findLetter, name)); });
   if (P.mode === 'syllables') {
